@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dialogue-qa"
-version = "0.3.0"
+version = "0.4.0"
 description = "Rule-based and optional local-LLM QA for game dialogue files"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -38,7 +38,7 @@ dev = ["pytest>=7"]
 dialogue-qa = "dialogue_qa.cli:main"
 
 [tool.setuptools.package-data]
-dialogue_qa = ["py.typed"]
+dialogue_qa = ["py.typed", "static/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

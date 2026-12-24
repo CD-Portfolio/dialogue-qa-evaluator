@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialogue QA Evaluator</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light; --navy: #1f3a5f; --line: #d9dde3; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7f8f9; color: #2b2f36; font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { width: min(100% - 2rem, 62rem); margin: 2rem auto; }
+h1, h2 { font-family: Georgia, serif; font-weight: 400; color: var(--navy); }
+h1 { margin-bottom: .25rem; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 1.25rem; margin-top: 1.25rem; }
+label { display: block; margin-top: .75rem; }
+textarea, input[type=text], input[type=number], select { font: inherit; border: 1px solid #aeb5bf; border-radius: 4px; padding: .35rem .5rem; max-width: 100%; }
+textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: end; }
+.checks label, label.inline { display: inline-block; margin: .35rem 1rem 0 0; font-size: .92rem; }
+fieldset { border: 1px solid var(--line); margin-top: 1rem; }
+button { font: inherit; margin-top: 1rem; margin-right: .5rem; padding: .5rem 1.1rem; border-radius: 4px; border: 1px solid var(--navy); background: #fff; color: var(--navy); cursor: pointer; }
+button.primary { background: var(--navy); color: #fff; }
+button:disabled { opacity: .6; cursor: wait; }
+#error { color: #8c1c1c; border-color: #8c1c1c; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+th, td { border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; padding: .45rem .6rem; overflow-wrap: anywhere; }
+th { color: var(--navy); }
+.error { color: #8c1c1c; } .warning { color: #725000; } .info { color: var(--navy); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dialogue QA Evaluator</h1>
+  <p>Check game dialogue files for localisation and branching errors. Files are processed on this computer.</p>
+
+  <section aria-labelledby="input-h">
+    <h2 id="input-h">Input</h2>
+    <label>Dialogue file (JSON or CSV, up to 5 MB with glossary)<br><input type="file" id="file" accept=".json,.csv"></label>
+    <label>Or paste JSON<textarea id="paste" rows="8" spellcheck="false"></textarea></label>
+    <label>Glossary JSON (optional)<br><input type="file" id="glossary" accept=".json"></label>
+    <p id="chosen" role="status"></p>
+    <div class="row">
+      <label>Minimum length ratio<br><input type="number" id="min" step="0.1" min="0"></label>
+      <label>Maximum length ratio<br><input type="number" id="max" step="0.1" min="0"></label>
+    </div>
+    <fieldset class="checks"><legend>Disable checks</legend><div id="codes"></div></fieldset>
+    <label class="inline"><input type="checkbox" id="llm"> Use local LLM (Ollama)</label>
+    <label class="inline">Model <input type="text" id="model"></label>
+    <div>
+      <button type="button" class="primary" id="run">Run checks</button>
+      <button type="button" id="sample">Load sample</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+  </section>
+
+  <section id="error" role="alert" hidden></section>
+
+  <section id="results" aria-labelledby="results-h" hidden>
+    <h2 id="results-h">Results</h2>
+    <p id="summary" role="status"></p>
+    <div id="notes"></div>
+    <div class="row">
+      <label>Severity<br><select id="severity"></select></label>
+      <label>Code<br><select id="code"></select></label>
+    </div>
+    <p id="shown"></p>
+    <div class="scroll"><table><thead><tr><th>Severity</th><th>Code</th><th>Entry</th><th>Message</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div>
+      <button type="button" data-format="json">Download JSON</button>
+      <button type="button" data-format="md">Download Markdown</button>
+      <button type="button" data-format="html">Download HTML</button>
+    </div>
+  </section>
+</main>
+<script>
+// All user content is inserted with textContent, never as HTML.
+const $ = (id) => document.getElementById(id);
+const LIMIT = 5 * 1024 * 1024;
+let sampleData = null, result = null;
+
+function make(tag, text, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+function showError(message) {
+  $('error').textContent = message;
+  $('error').hidden = !message;
+}
+function reset() { result = null; $('results').hidden = true; showError(''); }
+
+async function api(url, body) {
+  let response;
+  try {
+    response = await fetch(url, body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  } catch {
+    throw new Error('Cannot reach the local server. Is "dialogue-qa serve" still running?');
+  }
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+async function readFile(file) {
+  if (file.size > LIMIT) throw new Error(file.name + ' is larger than 5 MB.');
+  try {
+    return new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+  } catch {
+    throw new Error(file.name + ' is not readable UTF-8 text.');
+  }
+}
+
+// One input source at a time: sample, file or pasted text.
+function useSource(source) {
+  if (source !== 'sample') sampleData = null;
+  if (source !== 'file') $('file').value = '';
+  if (source !== 'paste') $('paste').value = '';
+  $('chosen').textContent = '';
+  reset();
+}
+$('file').addEventListener('change', () => useSource('file'));
+$('paste').addEventListener('input', () => useSource('paste'));
+$('glossary').addEventListener('change', reset);
+$('clear').addEventListener('click', () => { $('glossary').value = ''; useSource(''); });
+
+async function run() {
+  reset();
+  $('run').disabled = $('sample').disabled = true;
+  $('run').textContent = 'Checking…';
+  try {
+    const file = $('file').files[0];
+    const terms = $('glossary').files[0];
+    let input = {filename: 'pasted.json', dialogue: $('paste').value, glossary: ''};
+    if (sampleData) input = {...sampleData};
+    if (file) input = {filename: file.name, dialogue: await readFile(file), glossary: ''};
+    if (terms) input.glossary = await readFile(terms);
+    const number = (id) => $(id).value === '' ? undefined : Number($(id).value);
+    result = await api('/api/check', {...input,
+      min_ratio: number('min'), max_ratio: number('max'),
+      disabled_checks: [...document.querySelectorAll('#codes input:checked')].map((b) => b.value),
+      llm: $('llm').checked, model: $('model').value});
+    render();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    $('run').disabled = $('sample').disabled = false;
+    $('run').textContent = 'Run checks';
+  }
+}
+$('run').addEventListener('click', run);
+
+$('sample').addEventListener('click', async () => {
+  try {
+    const data = await api('/api/sample');
+    useSource('sample');
+    $('glossary').value = '';
+    sampleData = data;
+    $('chosen').textContent = 'Using the bundled sample and its glossary.';
+    await run();
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+function fill(select, values) {
+  select.replaceChildren(...['all', ...values].map((v) => make('option', v)));
+}
+function render() {
+  const s = result.summary;
+  $('summary').textContent = `${result.entries} entries checked. Errors: ${s.error}. Warnings: ${s.warning}. Info: ${s.info}.`;
+  $('notes').replaceChildren(...result.notes.map((n) => make('p', n)));
+  fill($('severity'), ['error', 'warning', 'info']);
+  fill($('code'), [...new Set(result.issues.map((i) => i.code))].sort());
+  $('results').hidden = false;
+  filter();
+}
+function filter() {
+  const matches = result.issues.filter((i) =>
+    ['all', i.severity].includes($('severity').value) && ['all', i.code].includes($('code').value));
+  $('rows').replaceChildren(...matches.slice(0, 1000).map((i) => {
+    const row = document.createElement('tr');
+    row.append(make('td', i.severity, i.severity), make('td', i.code), make('td', i.entry_id), make('td', i.message));
+    return row;
+  }));
+  $('shown').textContent = matches.length > 1000
+    ? `Showing 1000 of ${matches.length} issues. Downloads contain all issues.`
+    : matches.length ? `${matches.length} issues shown.` : 'No issues to show.';
+}
+$('severity').addEventListener('change', filter);
+$('code').addEventListener('change', filter);
+
+document.querySelectorAll('[data-format]').forEach((button) => button.addEventListener('click', () => {
+  const format = button.dataset.format;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([result.reports[format]], {type: 'text/plain'}));
+  link.download = 'dialogue-qa-report.' + format;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}));
+
+api('/api/options').then((o) => {
+  $('min').value = o.min_ratio;
+  $('max').value = o.max_ratio;
+  $('model').value = o.model;
+  $('codes').replaceChildren(...o.codes.map((code) => {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = code;
+    label.append(box, ' ' + code);
+    return label;
+  }));
+}).catch((error) => showError(error.message));
+</script>
+</body>
+</html>

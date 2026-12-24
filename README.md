@@ -7,6 +7,7 @@ Finds localisation and data errors in game dialogue files before they reach play
 - Graph checks for branching dialogue
 - Rule checks with error, warning and info severities
 - Markdown, JSON and standalone HTML reports
+- Local web interface with filtering and report downloads
 - TOML or JSON settings file
 - `evaluate` command reporting precision, recall and F1
 - Reads files saved by the related dialogue tools
@@ -44,6 +45,19 @@ python -m dialogue_qa check examples/sample_dialogue.json --llm --model llama3.2
 ```
 If Ollama is unavailable, rule results are still reported, with a note.
 The prompt includes the previous and next source lines. In branching files these follow the links (up to three each way); otherwise file order is used.
+
+## Web interface
+```bash
+dialogue-qa serve                 # or: python -m dialogue_qa serve
+dialogue-qa serve --port 9000 --no-browser
+```
+The page opens at http://127.0.0.1:8765/. Click **Load sample** for a demo, or upload a JSON/CSV file or paste JSON, then click **Run checks**.
+
+![Web interface showing results for the sample file](https://raw.githubusercontent.com/CD-Portfolio/dialogue-qa-evaluator/main/docs/screenshot.png)
+
+To update `docs/screenshot.png`, run the server, click **Load sample**, capture the window at about 1100 px wide and save it under that name.
+
+The server listens on `127.0.0.1` only by default. It has no authentication, so do not expose it with `--host` on an untrusted network. Uploads are limited to 5 MB, parsed as data, and held in temporary files that are deleted after the check. It is a local tool, not a production web server.
 
 ## Reports and settings
 ```bash
@@ -129,6 +143,7 @@ file -> loaders.py -> DialogueEntry -> checks.py + graph.py -> Issue -> report.p
 - Loops with no way to reach an ending are not reported
 
 ## Roadmap
+- Done in 0.4: local web interface
 - Done in 0.3: evaluation command, HTML report, config file, field aliases, packaging metadata
 - Planned: publish to PyPI
 - Planned: detect loops with no exit, check choice text
@@ -140,7 +155,7 @@ This tool reads both; it does not merge or convert them.
 
 ## AI assistance disclosure
 I defined the requirements and project design. An AI assistant (Claude) generated
-code, tests and documentation, including the 0.2 and 0.3 changes and the evaluation data and labels, and proposed
+code, tests and documentation, including the 0.2, 0.3 and 0.4 changes and the evaluation data and labels, and proposed
 implementation details.
 
 ## License

@@ -13,6 +13,7 @@ from .evaluation import evaluate, format_result, load_expected
 from .llm import DEFAULT_MODEL, review_entries
 from .loaders import LoadError, load_dialogue, load_glossary
 from .report import RENDERERS, summarize, write_report
+from .server import serve
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,6 +41,12 @@ def build_parser() -> argparse.ArgumentParser:
     score = commands.add_parser("evaluate", parents=[shared],
                                 help="measure checks against labelled issues")
     score.add_argument("expected", help="expected issues JSON file")
+
+    web = commands.add_parser("serve", help="start the local web interface")
+    web.add_argument("--port", type=int, default=8765)
+    web.add_argument("--host", default="127.0.0.1",
+                     help="address to bind (default: this computer only)")
+    web.add_argument("--no-browser", action="store_true")
     return parser
 
 
@@ -51,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "serve":
+        return serve(args.host, args.port, not args.no_browser)
     checking = args.command == "check"
     if checking and args.report and not args.format:
         if Path(args.report).suffix.lower().lstrip(".") not in RENDERERS:

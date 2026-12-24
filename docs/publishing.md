@@ -22,11 +22,11 @@ still reject a name it considers too similar to another.
    ```
 6. Test the install in a new virtual environment:
    ```bash
-   pip install --index-url https://test.pypi.org/simple/ dialogue-qa==0.3.0
+   pip install --index-url https://test.pypi.org/simple/ dialogue-qa==0.4.0
    dialogue-qa --help
    ```
 7. Upload to PyPI with your PyPI token: `python -m twine upload dist/*`
 8. Replace the account-wide token with one limited to this project.
-9. Tag the release: `git tag v0.3.0 && git push origin v0.3.0`
+9. Tag the release: `git tag v0.4.0 && git push origin v0.4.0`
 
 Never commit a token. A version's files cannot be replaced after upload; raise the version instead.

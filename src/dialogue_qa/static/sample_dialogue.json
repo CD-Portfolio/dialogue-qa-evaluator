@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {"id": "intro_01", "speaker": "Mira", "text": "Welcome to the village, {name}!", "translation": "¡Bienvenido a la aldea, {name}!"},
+    {"id": "intro_02", "speaker": "Mira", "text": "Have you seen the Aether Crystal?", "translation": "¿Has visto la piedra mágica?"},
+    {"id": "intro_03", "speaker": "Mira", "text": "{name}, the Elder is waiting for you.", "translation": "El Anciano te está esperando."},
+    {"id": "shop_01", "speaker": "Trader", "text": "That will be {gold} gold pieces.", "translation": "Serán {oro} monedas de oro."},
+    {"id": "shop_02", "speaker": "Trader", "text": "Are you sure?", "translation": "Estás seguro."},
+    {"id": "shop_03", "speaker": "Trader", "text": "Goodbye, traveller.", "translation": "Adiós, viajero, y que los vientos del norte te acompañen siempre en tu largo camino."},
+    {"id": "shop_03", "speaker": "Trader", "text": "Come back soon.", "translation": "Vuelve pronto."},
+    {"id": "quest_01", "speaker": "Elder", "text": "", "translation": "Hola."},
+    {"id": "quest_02", "speaker": "Elder", "text": "The gate is closed.", "translation": ""}
+  ]
+}
