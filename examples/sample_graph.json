@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {"id": "start", "speaker": "Guard", "text": "State your business.", "start": true,
+     "choices": [{"text": "Trade", "next": "trade"}, {"text": "Visit", "next": "visit"}]},
+    {"id": "trade", "speaker": "Guard", "text": "The market is open.", "next": "farewell"},
+    {"id": "visit", "speaker": "Guard", "text": "Who are you visiting?",
+     "choices": ["farewell", "elder_house"]},
+    {"id": "farewell", "speaker": "Guard", "text": "Move along.", "end": true},
+    {"id": "secret", "speaker": "Guard", "text": "You found the hidden line.", "next": "farewell"},
+    {"id": "rumour", "speaker": "Guard", "text": "I heard something odd.", "start": true}
+  ]
+}

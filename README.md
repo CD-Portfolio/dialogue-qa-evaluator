@@ -1,26 +1,13 @@
 # Dialogue QA Evaluator
 
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-
 Finds localisation and data errors in game dialogue files before they reach players.
-
-## Why this project exists
-
-Game dialogue breaks quietly. A translator drops a `{name}` placeholder, a glossary term is translated three different ways, an entry ID is duplicated, and nobody notices until a player sees raw variables or broken text on screen.
-
-This tool is the QA step in my dialogue toolchain:
-
-- [Dialogue Tree Visualizer](https://github.com/CD-Portfolio/Dialogue-Tree-Visualizer) shows the branching structure of a conversation.
-- [Dialogue Localisation Tool](https://github.com/CD-Portfolio/Dialogue-Localisation-Tool) helps translate the lines.
-- **Dialogue QA Evaluator** checks the result automatically, in CI or locally, before release.
-
-It runs fully offline, has no runtime dependencies and uses no paid APIs. An optional local LLM review through Ollama can flag meaning or tone problems that rules cannot catch.
 
 ## Features
 - Loads JSON and CSV dialogue files
+- Graph checks for branching dialogue
 - Rule checks with error, warning and info severities
 - Markdown and JSON reports
-- Optional translation review with a local [Ollama](https://ollama.com) model
+- Optional translation review with a local [Ollama](https://ollama.com) model, using neighbouring lines as context
 - No runtime dependencies and no paid APIs
 
 | Code | Severity | Meaning |
@@ -33,29 +20,19 @@ It runs fully offline, has no runtime dependencies and uses no paid APIs. An opt
 | `LENGTH_RATIO` | warning | Translation is unusually short or long |
 | `GLOSSARY_TERM` | warning | Required term not used |
 | `PUNCTUATION_MISMATCH` | warning | Sentence endings differ |
+| `BROKEN_TRANSITION` | error | `next` or a choice points to a missing ID |
+| `UNREACHABLE_NODE` | warning | No path from any start entry |
+| `DEAD_END` | warning | No outgoing link and not marked `end` |
 | `LLM_REVIEW` | info | Local model questions meaning or tone |
 
 ## Usage
 ```bash
 pip install -e ".[dev]"
-python -m dialogue_qa check examples/sample_dialogue.json --glossary examples/glossary.json --report report.md
+python -m dialogue_qa check examples/sample_dialogue.json \
+    --glossary examples/glossary.json --report report.md
 ```
-The sample contains deliberate errors, so the command exits with code 1. Exit codes: `0` no errors, `1` errors found, `2` could not run.
-
-Example output on the bundled sample (9 entries):
-
-```text
-[ERROR] shop_03 DUPLICATE_ID: id 'shop_03' is used more than once
-[WARNING] intro_02 GLOSSARY_TERM: 'Aether Crystal' should be translated as 'Cristal de Éter'
-[ERROR] intro_03 MISSING_VARIABLE: {name} is missing from the translation
-[ERROR] shop_01 MISSING_VARIABLE: {gold} is missing from the translation
-[ERROR] shop_01 UNKNOWN_VARIABLE: {oro} is in the translation but not the source
-[WARNING] shop_02 PUNCTUATION_MISMATCH: source ends with question mark, translation with period
-[WARNING] shop_03 LENGTH_RATIO: translation/source length ratio is 4.42 (expected 0.5-2.0)
-[ERROR] quest_01 EMPTY_TEXT: source text is empty
-[WARNING] quest_02 EMPTY_TRANSLATION: translation is empty or missing
-9 entries: 5 errors, 4 warnings, 0 info
-```
+The sample contains deliberate errors, so the command exits with code 1.
+Exit codes: `0` no errors, `1` errors found, `2` could not run.
 
 For the LLM check, install Ollama, then:
 ```bash
@@ -63,26 +40,46 @@ ollama pull llama3.2
 python -m dialogue_qa check examples/sample_dialogue.json --llm --model llama3.2
 ```
 If Ollama is unavailable, rule results are still reported, with a note.
+The prompt includes the previous and next source lines. In branching files these follow the links (up to three each way); otherwise file order is used.
 
 ## Input format
-JSON (a list, or an object with an `entries` list) or CSV with the same column names. `id`, `speaker` and `text` are required; `translation` is optional.
+JSON (a list, or an object with an `entries` list) or CSV with the same column names.
+`id`, `speaker` and `text` are required; `translation` is optional.
 ```json
 {"id": "intro_01", "speaker": "Mira", "text": "Hi, {name}!", "translation": "¡Hola, {name}!"}
 ```
 The glossary is a JSON object mapping source terms to required translations.
 
+## Graph format
+All branching fields are optional. Graph checks run only if at least one entry uses one of them.
+
+| Field | Value |
+|---|---|
+| `next` | ID of the following entry |
+| `choices` | List of IDs, or objects such as `{"text": "Trade", "next": "trade"}` |
+| `start` | `true` for an entry point; if none is marked, the first entry is used |
+| `end` | `true` for an intended ending |
+
+```json
+[
+  {"id": "a", "speaker": "Guard", "text": "Halt!", "start": true,
+   "choices": [{"text": "Trade", "next": "b"}]},
+  {"id": "b", "speaker": "Guard", "text": "Go ahead.", "end": true}
+]
+```
+In CSV, use columns with the same names and separate choice IDs with `;`.
+
+Try the sample with one error of each graph type:
+```bash
+python -m dialogue_qa check examples/sample_graph.json
+```
+
 ## Architecture
 ```
-file -> loaders.py -> DialogueEntry -> checks.py ------> Issue -> report.py
+file -> loaders.py -> DialogueEntry -> checks.py + graph.py -> Issue -> report.py
                                    \-> llm.py (opt.) -/
 ```
 `cli.py` connects the steps and `models.py` defines the shared types.
-
-## Tests
-```bash
-python -m pytest
-```
-28 tests cover loaders, rule checks, reports and the CLI/LLM fallback path.
 
 ## Limitations
 - One translation per entry, so one target language per file
@@ -90,17 +87,21 @@ python -m pytest
 - Glossary matching ignores inflection, and source terms need word boundaries (unsuitable for Chinese or Japanese sources)
 - Character count is a rough proxy for on-screen width
 - LLM findings can be wrong or miss errors, and have not been benchmarked
-- Dialogue branching and links are not validated yet
+- Choice button text is not translated or checked
+- Conditions and variables on branches are not modelled, so reachability assumes every link can be taken
+- Loops with no way to reach an ending are not reported
 
 ## Roadmap
-- Graph checks: unreachable nodes, dead ends and broken transitions
-- Neighbouring lines as context for the LLM review
-- Precision/recall validation on a real dialogue file
-- GitHub Actions CI
+- Done in 0.2: graph checks, LLM context lines, CI on Python 3.10-3.12
+- Planned: detect loops with no exit
+- Planned: check choice text translations
+- Planned: measure LLM review precision and recall on a labelled set
 
 ## Related projects
-- [Dialogue Tree Visualizer](https://github.com/CD-Portfolio/Dialogue-Tree-Visualizer)
-- [Dialogue Localisation Tool](https://github.com/CD-Portfolio/Dialogue-Localisation-Tool)
+This tool uses a dialogue format shared with my Dialogue Tree Visualizer and
+Dialogue Localisation Tool projects.
 
 ## AI assistance disclosure
-I defined the requirements and project design. An AI assistant (Claude) generated code, tests and documentation, and proposed implementation details.
+I defined the requirements and project design. An AI assistant (Claude) generated
+code, tests and documentation, including the 0.2 changes, and proposed
+implementation details.

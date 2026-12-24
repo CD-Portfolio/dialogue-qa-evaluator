@@ -105,4 +105,51 @@ def _to_entry(item: dict[str, Any], where: str) -> DialogueEntry:
         speaker=values["speaker"] or "",
         text=values["text"] or "",
         translation=values["translation"],
+        next=_to_target(item.get("next"), f"{where}: 'next'"),
+        choices=_to_choices(item.get("choices"), where),
+        end=_to_flag(item.get("end"), f"{where}: 'end'"),
+        start=_to_flag(item.get("start"), f"{where}: 'start'"),
     )
+
+
+def _to_target(value: Any, where: str) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    if isinstance(value, str):
+        return value.strip() or None
+    raise LoadError(f"{where} must be an id")
+
+
+def _to_choices(value: Any, where: str) -> tuple[str, ...]:
+    """Accept a list of ids or {"text", "next"} objects, or "a;b" from CSV."""
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        value = [part for part in value.split(";") if part.strip()]
+    if not isinstance(value, list):
+        raise LoadError(f"{where}: 'choices' must be a list")
+    targets = []
+    for choice in value:
+        if isinstance(choice, dict):
+            choice = choice.get("next")
+        target = _to_target(choice, f"{where}: choice target")
+        if target is None:
+            raise LoadError(f"{where}: every choice needs a target id")
+        targets.append(target)
+    return tuple(targets)
+
+
+def _to_flag(value: Any, where: str) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, str):
+        word = value.strip().lower()
+        if word in ("true", "yes", "1"):
+            return True
+        if word in ("false", "no", "0", ""):
+            return False
+    raise LoadError(f"{where} must be true or false")

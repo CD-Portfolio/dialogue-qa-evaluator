@@ -6,6 +6,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from .graph import check_graph
 from .models import DialogueEntry, Issue, Severity
 
 PLACEHOLDER = re.compile(r"\{([A-Za-z_]\w*)\}")
@@ -112,6 +113,7 @@ def run_checks(entries: list[DialogueEntry],
                config: CheckConfig = CheckConfig()) -> list[Issue]:
     expects_translation = any(e.translation is not None for e in entries)
     issues = check_duplicate_ids(entries)
+    issues += check_graph(entries)
     for entry in entries:
         issues += check_empty(entry, expects_translation)
         # Comparison checks need both sides; otherwise they only add noise.

@@ -17,6 +17,15 @@ class DialogueEntry:
     speaker: str
     text: str
     translation: str | None = None  # None means no translation field at all
+    next: str | None = None
+    choices: tuple[str, ...] = ()  # target ids of player choices
+    end: bool = False
+    start: bool = False
+
+    @property
+    def targets(self) -> tuple[str, ...]:
+        """Ids this entry can lead to."""
+        return ((self.next,) if self.next else ()) + self.choices
 
 
 @dataclass(frozen=True)
