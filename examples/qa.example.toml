@@ -1,0 +1,6 @@
+# All keys are optional. Command-line flags override these values.
+min_ratio = 0.4
+max_ratio = 2.5
+disabled_checks = ["DEAD_END"]
+glossary = "glossary.json"   # relative to this file
+model = "llama3.2"

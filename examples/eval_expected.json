@@ -1,0 +1,33 @@
+{
+  "glossary": "eval_glossary.json",
+  "expected": [
+    {"entry_id": "e06", "code": "MISSING_VARIABLE"},
+    {"entry_id": "e07", "code": "MISSING_VARIABLE"},
+    {"entry_id": "e07", "code": "UNKNOWN_VARIABLE"},
+    {"entry_id": "e08", "code": "UNKNOWN_VARIABLE"},
+    {"entry_id": "e09", "code": "GLOSSARY_TERM"},
+    {"entry_id": "e10", "code": "GLOSSARY_TERM"},
+    {"entry_id": "e11", "code": "GLOSSARY_TERM"},
+    {"entry_id": "e12", "code": "PUNCTUATION_MISMATCH"},
+    {"entry_id": "e13", "code": "PUNCTUATION_MISMATCH"},
+    {"entry_id": "e14", "code": "PUNCTUATION_MISMATCH"},
+    {"entry_id": "e15", "code": "EMPTY_TRANSLATION"},
+    {"entry_id": "e16", "code": "EMPTY_TRANSLATION"},
+    {"entry_id": "e17", "code": "EMPTY_TEXT"},
+    {"entry_id": "e18", "code": "EMPTY_TEXT"},
+    {"entry_id": "e19", "code": "LENGTH_RATIO"},
+    {"entry_id": "e20", "code": "LENGTH_RATIO"},
+    {"entry_id": "e26", "code": "MISSING_VARIABLE"},
+    {"entry_id": "e27", "code": "MISSING_VARIABLE"},
+    {"entry_id": "e28", "code": "PUNCTUATION_MISMATCH"},
+    {"entry_id": "e29", "code": "GLOSSARY_TERM"},
+    {"entry_id": "e30", "code": "LENGTH_RATIO"},
+    {"entry_id": "e10", "code": "BROKEN_TRANSITION"},
+    {"entry_id": "e20", "code": "BROKEN_TRANSITION"},
+    {"entry_id": "side_dead", "code": "DEAD_END"},
+    {"entry_id": "lost_a", "code": "UNREACHABLE_NODE"},
+    {"entry_id": "lost_b", "code": "UNREACHABLE_NODE"},
+    {"entry_id": "lost_c", "code": "UNREACHABLE_NODE"},
+    {"entry_id": "e12", "code": "DUPLICATE_ID"}
+  ]
+}

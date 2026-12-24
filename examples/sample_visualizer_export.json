@@ -1,0 +1,28 @@
+{
+    "title": "Gate",
+    "start_node_id": "node_start",
+    "positions": {},
+    "nodes": [
+        {
+            "node_id": "node_start",
+            "speaker": "Guard",
+            "text": "Who goes there?",
+            "choices": [
+                {
+                    "text": "A friend",
+                    "next_node_id": "node_002"
+                },
+                {
+                    "text": "Run",
+                    "next_node_id": "node_404"
+                }
+            ]
+        },
+        {
+            "node_id": "node_002",
+            "speaker": "Guard",
+            "text": "Then pass.",
+            "choices": []
+        }
+    ]
+}

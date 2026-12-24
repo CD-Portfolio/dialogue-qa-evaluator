@@ -24,7 +24,7 @@ def test_translation_is_optional_and_int_id_is_converted(tmp_path):
 
 @pytest.mark.parametrize("name,content", [
     ("bad.json", "{not json"),
-    ("shape.json", '{"lines": []}'),
+    ("shape.json", '{"rows": []}'),
     ("field.json", '[{"id": "a", "text": "Hi"}]'),
     ("columns.csv", "id,text\na,Hi\n"),
     ("comma.csv", "id,speaker,text\na,A,Hi, there\n"),

@@ -1,0 +1,2 @@
+recursive-include examples *.json *.csv *.toml
+recursive-include docs *.md

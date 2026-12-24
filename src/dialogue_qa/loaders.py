@@ -3,12 +3,25 @@ from __future__ import annotations
 
 import csv
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from .models import DialogueEntry
 
 REQUIRED_FIELDS = ("id", "speaker", "text")
+CONTAINERS = ("entries", "nodes", "lines")
+ALIASES = {
+    "id": ("node_id",),
+    "speaker": ("speaker_name",),
+    "text": ("original_text",),
+    "translation": ("translated_text",),
+    "next": ("next_id", "target"),
+    "choices": ("targets", "children"),
+    "start": ("is_start",),
+    "end": ("is_end",),
+}
+CHOICE_KEYS = ("next", "next_node_id", "next_id", "target")
 
 
 class LoadError(ValueError):
@@ -52,23 +65,36 @@ def _read_json(path: Path) -> Any:
 
 def _load_json(path: Path) -> list[DialogueEntry]:
     data = _read_json(path)
+    start_id = None
     if isinstance(data, dict):
-        data = data.get("entries")
+        start_id = _to_target(data.get("start_node_id"), "'start_node_id'")
+        found = [key for key in CONTAINERS if key in data]
+        if len(found) > 1:
+            raise LoadError(f"use only one of: {', '.join(found)}")
+        data = data[found[0]] if found else None
     if not isinstance(data, list):
-        raise LoadError('expected a list or an object with an "entries" list')
+        raise LoadError('expected a list or an object with an "entries", '
+                        '"nodes" or "lines" list')
 
     entries = []
     for number, item in enumerate(data, start=1):
         if not isinstance(item, dict):
             raise LoadError(f"entry {number} is not an object")
         entries.append(_to_entry(item, f"entry {number}"))
+    if start_id is not None:
+        if all(e.id != start_id for e in entries):
+            raise LoadError(f"start_node_id '{start_id}' does not exist")
+        entries = [replace(e, start=True) if e.id == start_id else e
+                   for e in entries]
     return entries
 
 
 def _load_csv(path: Path) -> list[DialogueEntry]:
     reader = csv.DictReader(_read_text(path).splitlines(keepends=True), restval="")
     try:
-        missing = [f for f in REQUIRED_FIELDS if f not in (reader.fieldnames or [])]
+        columns = set(reader.fieldnames or [])
+        missing = [f for f in REQUIRED_FIELDS
+                   if not columns & {f, *ALIASES[f]}]
         if missing:
             raise LoadError(f"CSV is missing columns: {', '.join(missing)}")
         entries = []
@@ -82,7 +108,23 @@ def _load_csv(path: Path) -> list[DialogueEntry]:
     return entries
 
 
+def _normalise_fields(item: dict[str, Any], where: str) -> dict[str, Any]:
+    """Rename aliases to canonical names; reject contradicting duplicates."""
+    result = dict(item)
+    for name, aliases in ALIASES.items():
+        present = [key for key in (name, *aliases) if key in item]
+        if not present:
+            continue
+        filled = [item[k] for k in present if item[k] not in (None, "", [])]
+        if any(value != filled[0] for value in filled[1:]):
+            raise LoadError(f"{where}: conflicting values in "
+                            f"{', '.join(present)}")
+        result[name] = filled[0] if filled else item[present[0]]
+    return result
+
+
 def _to_entry(item: dict[str, Any], where: str) -> DialogueEntry:
+    item = _normalise_fields(item, where)
     missing = [f for f in REQUIRED_FIELDS if f not in item]
     if missing:
         raise LoadError(f"{where}: missing fields: {', '.join(missing)}")
@@ -133,7 +175,7 @@ def _to_choices(value: Any, where: str) -> tuple[str, ...]:
     targets = []
     for choice in value:
         if isinstance(choice, dict):
-            choice = choice.get("next")
+            choice = next((choice[k] for k in CHOICE_KEYS if k in choice), None)
         target = _to_target(choice, f"{where}: choice target")
         if target is None:
             raise LoadError(f"{where}: every choice needs a target id")

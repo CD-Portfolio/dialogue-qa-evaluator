@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "source_language": "en"
+  },
+  "lines": [
+    {
+      "id": "l1",
+      "speaker": "Mira",
+      "original_text": "Hello, {name}!",
+      "translated_text": "Привет!",
+      "context": "",
+      "status": "done"
+    },
+    {
+      "id": "l2",
+      "speaker": "Mira",
+      "original_text": "Goodbye.",
+      "translated_text": "",
+      "context": "",
+      "status": "untranslated"
+    }
+  ]
+}
