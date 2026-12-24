@@ -1,0 +1,4 @@
+id,speaker,text,translation
+gate_01,Guard,"Halt, {name}! Who goes there?","¡Alto! ¿Quién va?"
+gate_02,Guard,The Elder sent you?,¿Te envió el sabio?
+gate_02,Guard,You may pass.,Puedes pasar
