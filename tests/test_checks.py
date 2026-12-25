@@ -44,3 +44,9 @@ def test_planted_errors_in_example():
         "MISSING_VARIABLE": 2, "UNKNOWN_VARIABLE": 1, "LENGTH_RATIO": 1,
         "GLOSSARY_TERM": 1, "PUNCTUATION_MISMATCH": 1,
     }
+
+
+def test_repeated_placeholder_count_must_match():
+    assert codes("{name}, listen, {name}.", "{name}, escucha.") == ["MISSING_VARIABLE"]
+    assert codes("{name}, listen.", "{name}, escucha, {name}.") == ["UNKNOWN_VARIABLE"]
+    assert codes("{name}, listen, {name}.", "{name}, escucha, {name}.") == []
