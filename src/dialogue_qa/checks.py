@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
@@ -48,18 +49,25 @@ def check_empty(entry: DialogueEntry, expects_translation: bool) -> list[Issue]:
 
 
 def check_variables(entry: DialogueEntry) -> list[Issue]:
-    source = set(PLACEHOLDER.findall(entry.text))
-    target = set(PLACEHOLDER.findall(entry.translation or ""))
-    issues = [
-        Issue(entry.id, Severity.ERROR, "MISSING_VARIABLE",
-              f"{{{name}}} is missing from the translation")
-        for name in sorted(source - target)
-    ]
-    issues += [
-        Issue(entry.id, Severity.ERROR, "UNKNOWN_VARIABLE",
-              f"{{{name}}} is in the translation but not the source")
-        for name in sorted(target - source)
-    ]
+    source = Counter(PLACEHOLDER.findall(entry.text))
+    target = Counter(PLACEHOLDER.findall(entry.translation or ""))
+    issues = []
+    for name in sorted(source):
+        missing = source[name] - target[name]
+        if missing > 0:
+            detail = "is missing from the translation" if target[name] == 0 else (
+                f"appears {target[name]} time(s) in the translation, "
+                f"but {source[name]} time(s) in the source")
+            issues.append(Issue(entry.id, Severity.ERROR, "MISSING_VARIABLE",
+                                f"{{{name}}} {detail}"))
+    for name in sorted(target):
+        extra = target[name] - source[name]
+        if extra > 0:
+            detail = "is in the translation but not the source" if source[name] == 0 else (
+                f"appears {target[name]} time(s) in the translation, "
+                f"but {source[name]} time(s) in the source")
+            issues.append(Issue(entry.id, Severity.ERROR, "UNKNOWN_VARIABLE",
+                                f"{{{name}}} {detail}"))
     return issues
 
 
